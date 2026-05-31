@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Training Load Monitor · MediScope</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --navy:#0A1628;--teal:#00B5CC;--teal-dim:rgba(0,181,204,0.10);
+    --white:#fff;--bg:#f0f4f8;--card:#fff;--border:#e2e8f0;
+    --text:#1a2535;--muted:#64748b;--faint:#94a3b8;
+    --green:#10b981;--green-bg:#ecfdf5;
+    --yellow:#f59e0b;--yellow-bg:#fffbeb;
+    --orange:#f97316;--orange-bg:#fff7ed;
+    --red:#ef4444;--red-bg:#fef2f2;
+    --blue:#3b82f6;--blue-bg:#eff6ff;
+    --purple:#8b5cf6;--purple-bg:#f5f3ff;
+    --gray-bg:#f8fafc;
+    --radius:18px;--radius-sm:10px;
+    --shadow:0 2px 12px rgba(10,22,40,0.07),0 0 0 1px rgba(10,22,40,0.04);
+    --shadow-lg:0 8px 32px rgba(10,22,40,0.14);
+    --fh:'Fira Code',monospace;--fb:'Fira Sans',sans-serif
+  }
+  html{scroll-behavior:smooth}
+  body{font-family:var(--fb);background:var(--bg);color:var(--text);min-height:100vh;font-size:15px;line-height:1.6;overscroll-behavior:contain}
+
+  .hero{background:var(--navy);padding:44px 20px 52px;text-align:center;position:relative;overflow:hidden}
+  .hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 70% 50% at 20% 50%,rgba(0,181,204,.10) 0%,transparent 60%),radial-gradient(ellipse 50% 60% at 80% 30%,rgba(0,181,204,.07) 0%,transparent 60%);pointer-events:none}
+  .hero-inner{position:relative;max-width:620px;margin:0 auto}
+  .hero-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(0,181,204,.12);border:1px solid rgba(0,181,204,.25);color:var(--teal);font-family:var(--fh);font-size:11px;letter-spacing:.1em;padding:4px 14px;border-radius:99px;margin-bottom:18px}
+  .hero h1{font-family:var(--fh);font-size:clamp(24px,5.5vw,40px);font-weight:700;color:var(--white);letter-spacing:-.03em;line-height:1.15;margin-bottom:10px}
+  .hero h1 span{color:var(--teal)}
+  .hero-sub{color:rgba(255,255,255,.5);font-size:14px;font-weight:300;max-width:440px;margin:0 auto 10px;line-height:1.65}
+  .hero-cta{color:rgba(255,255,255,.28);font-size:12px;font-family:var(--fh);letter-spacing:.06em}
+
+  .wrap{max-width:700px;margin:0 auto;padding:0 16px}
+  .main{padding:24px 0 64px}
+
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px 20px;margin-bottom:16px;border:1px solid var(--border);animation:fadeUp .4s ease both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .card:nth-child(1){animation-delay:.05s}.card:nth-child(2){animation-delay:.10s}
+  .card:nth-child(3){animation-delay:.15s}.card:nth-child(4){animation-delay:.20s}
+  .card:nth-child(5){animation-delay:.25s}.card:nth-child(6){animation-delay:.30s}
+  .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .card-title{display:flex;align-items:center;gap:8px;font-family:var(--fh);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .card-title svg{width:14px;height:14px;flex-shrink:0}
+
+  .sc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:500px){.sc-grid{grid-template-columns:1fr}}
+  .sc-btn{border-radius:var(--radius);padding:18px 16px;border:2px solid;cursor:pointer;transition:transform .18s,box-shadow .18s,border-width .1s;text-align:left;background:var(--white);display:flex;flex-direction:column;gap:6px;width:100%}
+  .sc-btn:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+  .sc-btn.picked{transform:translateY(-3px);box-shadow:var(--shadow-lg);border-width:3px}
+  .sc-icon{font-size:26px;line-height:1;margin-bottom:2px}
+  .sc-title{font-family:var(--fh);font-size:13px;font-weight:700;line-height:1.3}
+  .sc-story{font-size:12.5px;line-height:1.55;opacity:.72;font-style:italic}
+  .sc-tag{font-family:var(--fh);font-size:10px;font-weight:600;padding:3px 9px;border-radius:99px;display:inline-block;margin-top:2px}
+
+  .sc-banner{border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:16px;display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:1.55;border-left:4px solid}
+  .sc-banner-icon{font-size:22px;flex-shrink:0;margin-top:1px}
+  .sc-banner strong{font-weight:700;display:block;margin-bottom:3px;font-size:14px}
+
+  .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  @media(max-width:400px){.mgrid{grid-template-columns:1fr}}
+  .mc{border-radius:var(--radius);padding:16px 15px;border:1.5px solid;transition:transform .15s,box-shadow .15s}
+  .mc:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+  .mc-ico{width:30px;height:30px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+  .mc-ico svg{width:15px;height:15px}
+  .mc-lbl{font-family:var(--fh);font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+  .mc-val{font-family:var(--fh);font-size:30px;font-weight:700;line-height:1;letter-spacing:-.03em;margin-bottom:4px}
+  .mc-sub{font-size:11px;opacity:.6;line-height:1.4}
+  .mc-badge{display:inline-flex;align-items:center;font-family:var(--fh);font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;margin-top:8px}
+
+  .zone-track{height:10px;border-radius:99px;background:linear-gradient(to right,#ef4444 0%,#ef4444 15%,#f97316 15%,#f97316 30%,#10b981 30%,#10b981 70%,#f59e0b 70%,#f59e0b 85%,#ef4444 85%,#ef4444 100%);position:relative;margin:8px 0 6px;overflow:visible}
+  .zone-needle{position:absolute;top:50%;transform:translate(-50%,-50%);width:5px;height:20px;background:var(--navy);border:2px solid white;border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:left .6s cubic-bezier(.34,1.56,.64,1)}
+  .zone-labels{display:flex;justify-content:space-between;font-family:var(--fh);font-size:9px;color:var(--faint)}
+  .zone-legend{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px}
+  .zl{font-size:9px;font-family:var(--fh);font-weight:600;border-radius:6px;padding:3px 4px;text-align:center;line-height:1.3}
+
+  .result-box{border-radius:var(--radius-sm);padding:12px 14px;margin-top:10px;font-size:13px;line-height:1.6;color:var(--muted);border-left:3px solid}
+  .result-box strong{color:var(--text);font-weight:600}
+
+  .formula-box{background:var(--navy);border-radius:var(--radius-sm);padding:14px 16px;margin:10px 0;font-family:var(--fh);font-size:12px;color:var(--teal);line-height:1.9;border:1px solid rgba(0,181,204,.2)}
+  .formula-box .fc{color:rgba(255,255,255,.32);font-size:11px}
+  .formula-box .fk{color:#fff;font-weight:700}
+
+  .info-box{border-radius:var(--radius-sm);padding:12px 14px;margin-top:10px;font-size:12.5px;line-height:1.65;border:1px solid;background:var(--gray-bg)}
+  .info-box .ib-title{font-family:var(--fh);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+  .info-box .ib-title svg{width:12px;height:12px}
+  .info-box p{color:var(--muted);margin-bottom:5px}
+  .info-box p:last-of-type{margin-bottom:0}
+  .info-box .ref{font-size:10px;opacity:.55;font-family:var(--fh);margin-top:7px;display:block}
+
+  .chart-wrap{position:relative;height:210px;margin:4px 0 0}
+  hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
+
+  .toggle-btn{display:flex;align-items:center;gap:6px;background:none;border:none;cursor:pointer;font-family:var(--fh);font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;padding:4px 0;transition:color .15s}
+  .toggle-btn:hover{color:var(--teal)}
+  .toggle-btn svg{width:13px;height:13px;transition:transform .2s}
+  .toggle-btn.open svg{transform:rotate(180deg)}
+  .toggleable{display:none;margin-top:12px}
+  .toggleable.open{display:block}
+
+  .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .di{background:var(--bg);border-radius:var(--radius-sm);padding:10px 13px;border:1px solid var(--border)}
+  .di-l{font-family:var(--fh);font-size:10px;color:var(--faint);margin-bottom:2px}
+  .di-v{font-family:var(--fh);font-size:15px;font-weight:600;color:var(--navy)}
+
+  .tsb-card{border-radius:var(--radius);padding:16px;border:1.5px solid;margin-bottom:12px}
+  .tsb-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .tsb-title{font-family:var(--fh);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .tsb-sub{font-size:12px;color:var(--muted)}
+  .tsb-num{font-family:var(--fh);font-size:36px;font-weight:700;line-height:1}
+  .tsb-st{font-family:var(--fh);font-size:12px;font-weight:600;padding:5px 12px;border-radius:99px;display:inline-block}
+
+  .btn-ghost{display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--muted);border:1.5px solid var(--border);border-radius:99px;padding:10px 20px;font-family:var(--fh);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;min-height:44px}
+  .btn-ghost:hover{border-color:var(--teal);color:var(--teal)}
+
+  .footer{background:var(--navy);padding:28px 20px;text-align:center}
+  .f-logo{font-family:var(--fh);font-size:14px;font-weight:700;color:var(--teal);letter-spacing:.12em;margin-bottom:4px}
+  .f-sub{font-size:11px;color:rgba(255,255,255,.3);font-family:var(--fh);margin-bottom:16px}
+  .f-ig{display:inline-flex;align-items:center;gap:8px;text-decoration:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:8px 18px;transition:background .15s;min-height:44px}
+  .f-ig:hover{background:rgba(0,181,204,.1);border-color:rgba(0,181,204,.3)}
+  .f-ig span{font-family:var(--fh);font-size:13px;color:var(--teal)}
+
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--navy);color:var(--white);font-family:var(--fh);font-size:13px;padding:10px 20px;border-radius:99px;box-shadow:var(--shadow-lg);border:1px solid rgba(0,181,204,.2);transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:100;white-space:nowrap}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  #results{display:none}
+  @media(prefers-reduced-motion:reduce){*,.zone-needle,.card{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-chip">
+      <svg width="8" height="8" viewBox="0 0 8 8" fill="var(--teal)"><circle cx="4" cy="4" r="4"/></svg>
+      Training Load Monitor · MediScope
+    </div>
+    <h1>Training Load<br><span>Monitor</span></h1>
+    <p class="hero-sub">Vyber situaci ze svého sportovního života — uvidíš, co se skutečně děje s tvým tréninkovým zatížením a jak ho sledovat chytře.</p>
+    <p class="hero-cta">↓ Klikni na svůj příběh</p>
+  </div>
+</header>
+
+<main class="main">
+<div class="wrap">
+
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        Jaká je tvoje aktuální situace?
+      </div>
+    </div>
+    <div class="sc-grid">
+
+      <button class="sc-btn" data-key="good" style="border-color:#a7f3d0;background:#f0fdf4;" onclick="pick(this)">
+        <div class="sc-icon">🟢</div>
+        <div class="sc-title" style="color:#065f46;">Dobře periodizovaná sezona</div>
+        <div class="sc-story">"Trénuji pravidelně, střídám těžké a lehké dny. Cítím se dobře a výkon roste."</div>
+        <div class="sc-tag" style="background:#d1fae5;color:#065f46;">Sweet spot · ideální stav</div>
+      </button>
+
+      <button class="sc-btn" data-key="spike" style="border-color:#fca5a5;background:#fef2f2;" onclick="pick(this)">
+        <div class="sc-icon">⚡</div>
+        <div class="sc-title" style="color:#b91c1c;">Spike před závodem</div>
+        <div class="sc-story">"Závod za 2 týdny, takže jsem hodně přidal. Chci být co nejlépe připravený."</div>
+        <div class="sc-tag" style="background:#fee2e2;color:#b91c1c;">Danger zone · klasická chyba</div>
+      </button>
+
+      <button class="sc-btn" data-key="sick" style="border-color:#ddd6fe;background:#f5f3ff;" onclick="pick(this)">
+        <div class="sc-icon">🤒</div>
+        <div class="sc-title" style="color:#6d28d9;">Nemoc + návrat</div>
+        <div class="sc-story">"Byl jsem 2 týdny nemocný. Teď jsem fit — chci se vrátit na plný výkon hned."</div>
+        <div class="sc-tag" style="background:#ede9fe;color:#6d28d9;">Riziko při návratu · ztráta báze</div>
+      </button>
+
+      <button class="sc-btn" data-key="season" style="border-color:#fde68a;background:#fffbeb;" onclick="pick(this)">
+        <div class="sc-icon">🌱</div>
+        <div class="sc-title" style="color:#92400e;">Začátek sezony</div>
+        <div class="sc-story">"Po zimní pauze jsem začal tvrdě trénovat. Mám motivaci, dávám do toho všechno."</div>
+        <div class="sc-tag" style="background:#fef9c3;color:#92400e;">Nízká chronická báze · vysoké ratio</div>
+      </button>
+
+      <button class="sc-btn" data-key="over" style="border-color:#fed7aa;background:#fff7ed;" onclick="pick(this)">
+        <div class="sc-icon">😮‍💨</div>
+        <div class="sc-title" style="color:#c2410c;">Přetrénování v sezoně</div>
+        <div class="sc-story">"Trénuji tvrdě každý den bez odpočinku. Výkon přestává růst, jsem pořád unavený."</div>
+        <div class="sc-tag" style="background:#ffedd5;color:#c2410c;">Vysoká monotony · vysoký strain</div>
+      </button>
+
+      <button class="sc-btn" data-key="holiday" style="border-color:#bfdbfe;background:#eff6ff;" onclick="pick(this)">
+        <div class="sc-icon">🏖️</div>
+        <div class="sc-title" style="color:#1d4ed8;">Prázdniny + návrat</div>
+        <div class="sc-story">"3 týdny jsem nic nedělal. Teď chci trénovat stejně jako před prázdninami."</div>
+        <div class="sc-tag" style="background:#dbeafe;color:#1d4ed8;">Detrénink · ztráta fitness</div>
+      </button>
+
+    </div>
+  </div>
+
+  <div id="results">
+
+    <div id="banner" class="sc-banner">
+      <div class="sc-banner-icon" id="bannerIcon">🟢</div>
+      <div><strong id="bannerTitle">—</strong><span id="bannerMsg">—</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Denní load + EWMA trendy — 7. 5. – 3. 6. 2026
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="loadChart"></canvas></div>
+      <div style="margin-top:11px;font-size:12px;color:var(--muted);line-height:1.6;">
+        <strong style="color:var(--text);">Jak číst graf:</strong> sloupce = denní load (RPE × min). Modrá linie = akutní EWMA (co tělo zažívá teď). Fialová přerušovaná = chronický EWMA (na co jsi zvyklý). Čím výše modrá nad fialovou, tím vyšší ratio.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m3 15 5-5 4 4 5-6"/></svg>
+          1 · EWMA — exponenciálně vážený průměr loadu
+        </div>
+      </div>
+      <div class="mgrid">
+        <div class="mc" style="background:var(--blue-bg);border-color:#bfdbfe;">
+          <div class="mc-ico" style="background:#dbeafe;"><svg viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+          <div class="mc-lbl" style="color:#3b82f6;">Akutní load</div>
+          <div class="mc-val" style="color:#1d4ed8;" id="ewmaA">—</div>
+          <div class="mc-sub">EWMA 7d · co tělo zažívá teď</div>
+        </div>
+        <div class="mc" style="background:var(--purple-bg);border-color:#ddd6fe;">
+          <div class="mc-ico" style="background:#ede9fe;"><svg viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+          <div class="mc-lbl" style="color:#8b5cf6;">Chronický load</div>
+          <div class="mc-val" style="color:#6d28d9;" id="ewmaC">—</div>
+          <div class="mc-sub">EWMA 28d · na co jsi zvyklý</div>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span style="font-family:var(--fh);font-size:11px;font-weight:600;color:var(--muted);">EWMA RATIO (akutní ÷ chronický)</span>
+          <span style="font-family:var(--fh);font-size:18px;font-weight:700;color:var(--navy);" id="ewmaR">—</span>
+        </div>
+        <div class="zone-track"><div class="zone-needle" id="needle" style="left:50%"></div></div>
+        <div class="zone-labels"><span>&lt;0.5</span><span>0.8</span><span>1.0</span><span>1.3</span><span>&gt;1.5</span></div>
+        <div class="zone-legend">
+          <div class="zl" style="background:#fef2f2;color:#ef4444;">Málo</div>
+          <div class="zl" style="background:#fff7ed;color:#f97316;">Pod normál</div>
+          <div class="zl" style="background:#ecfdf5;color:#10b981;">Sweet spot</div>
+          <div class="zl" style="background:#fffbeb;color:#f59e0b;">Riziko</div>
+          <div class="zl" style="background:#fef2f2;color:#ef4444;">Danger</div>
+        </div>
+      </div>
+      <div class="result-box" id="ewmaResult" style="border-color:var(--blue);background:var(--blue-bg);">—</div>
+      <hr class="sep">
+      <button class="toggle-btn" onclick="tog('ewmaInfo',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        Jak se to počítá
+      </button>
+      <div class="toggleable" id="ewmaInfo">
+        <div class="formula-box">
+          <span class="fc">// Tréninkový load každého dne</span><br>
+          <span class="fk">Load</span> = RPE × minuty<br><br>
+          <span class="fc">// EWMA — poslední dny mají větší váhu než vzdálenější</span><br>
+          <span class="fk">EWMA_dnes</span> = λ × Load_dnes + (1 − λ) × EWMA_včera<br><br>
+          <span class="fc">// λ určuje rychlost "zapomínání" starších dní</span><br>
+          <span class="fk">λ akutní&nbsp;&nbsp;</span> = 2 ÷ (7+1) ≈ 0.25 &nbsp;<span class="fc">// důraz na posledních ~7 dní</span><br>
+          <span class="fk">λ chronický</span> = 2 ÷ (28+1) ≈ 0.07 <span class="fc">// důraz na posledních ~28 dní</span><br><br>
+          <span class="fk">Ratio</span> = Akutní EWMA ÷ Chronický EWMA<br>
+          <span class="fc">// &lt;0.8 = trénuješ méně než jsi zvyklý · 0.8–1.3 = sweet spot · &gt;1.5 = danger zone</span>
+        </div>
+        <div class="info-box" style="border-color:#bfdbfe;">
+          <div class="ib-title" style="color:#3b82f6;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            Proč je EWMA lepší než prostý průměr
+          </div>
+          <p>Prostý průměr bere každý trénink stejně — výkon spred 28 dní má stejnou váhu jako včerejší. EWMA dává větší váhu posledním dnům, protože jejich vliv na únavu a adaptaci je aktuálnější. To lépe odpovídá tomu, co tělo skutečně zažívá.</p>
+          <p>sRPE (subjektivní RPE × minuty) je validovaná metoda pro sledování interní zátěže — potvrzena napříč sporty a věkovými skupinami jako spolehlivý ukazatel tréninkového stresu.</p>
+          <p>EWMA ratio je užitečný <strong>orientační nástroj pro sledování trendů</strong> — pomáhá rozpoznat spiky v objemu a lépe plánovat periodizaci. Sleduj ho v čase, ne jen jako jednu hodnotu.</p>
+          <span class="ref">Williams et al. 2017 Br J Sports Med · Foster et al. 2001 · Impellizzeri et al. 2004</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 4v16"/></svg>
+          2 · Monotony &amp; Strain — variabilita tréninku
+        </div>
+      </div>
+      <div class="mgrid">
+        <div class="mc" style="background:var(--green-bg);border-color:#a7f3d0;">
+          <div class="mc-ico" style="background:#d1fae5;"><svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+          <div class="mc-lbl" style="color:#10b981;">Monotony</div>
+          <div class="mc-val" style="color:#065f46;" id="monoV">—</div>
+          <div class="mc-sub">průměrný load ÷ SD (7 dní)</div>
+          <div class="mc-badge" id="monoB">—</div>
+        </div>
+        <div class="mc" style="background:var(--orange-bg);border-color:#fed7aa;">
+          <div class="mc-ico" style="background:#ffedd5;"><svg viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+          <div class="mc-lbl" style="color:#f97316;">Strain</div>
+          <div class="mc-val" style="color:#c2410c;" id="strainV">—</div>
+          <div class="mc-sub">týdenní load × monotony</div>
+          <div class="mc-badge" id="strainB">—</div>
+        </div>
+      </div>
+      <div class="result-box" id="monoResult" style="border-color:var(--green);background:var(--green-bg);">—</div>
+      <hr class="sep">
+      <button class="toggle-btn" onclick="tog('monoInfo',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        Jak se to počítá
+      </button>
+      <div class="toggleable" id="monoInfo">
+        <div class="formula-box">
+          <span class="fc">// Monotony = variační koeficient naopak (průměr ÷ SD)</span><br>
+          <span class="fk">Monotony</span> = průměrný denní load (7d) ÷ směrodatná odchylka (7d)<br><br>
+          <span class="fc">// Příklad — dobré: [700, 300, 800, 200, 750, 0, 0]</span><br>
+          <span class="fc">// průměr = 393, SD = 318 → Monotony = 1.24 ✓</span><br><br>
+          <span class="fc">// Příklad — špatné: [700, 720, 710, 690, 730, 700, 710]</span><br>
+          <span class="fc">// průměr = 709, SD = 13 → Monotony = 55 ✗</span><br><br>
+          <span class="fk">Strain</span> = celkový týdenní load × Monotony
+        </div>
+        <div class="info-box" style="border-color:#a7f3d0;">
+          <div class="ib-title" style="color:#10b981;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            Co to říká o tvém tréninku
+          </div>
+          <p><strong>Monotony</strong> měří, jak moc se tvoje tréninky od sebe liší. Nízká = střídáš těžké a lehké dny — tělo má čas na adaptaci. Vysoká = každý den podobně — tělo se nestihne zotavit.</p>
+          <p>Vysoká monotony v kombinaci s vysokým objemem je jeden z nejspolehlivějších indikátorů přetrénování. Strain obě dimenze kombinuje do jednoho čísla.</p>
+          <p>Praktické pravidlo: aspoň 2 výrazně lehčí nebo volné dny v týdnu výrazně snižují monotony i při zachování stejného celkového objemu.</p>
+          <span class="ref">Foster 1998 Int J Sports Med · Putlur et al. 2004 · Halson 2014 Sports Med</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          3 · CTL · ATL · TSB — jsi připravený závodit?
+        </div>
+      </div>
+      <div class="mgrid">
+        <div class="mc" style="background:var(--green-bg);border-color:#a7f3d0;">
+          <div class="mc-ico" style="background:#d1fae5;"><svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><path d="m3 17 4-8 4 5 3-3 4 6"/></svg></div>
+          <div class="mc-lbl" style="color:#10b981;">CTL — Fitness</div>
+          <div class="mc-val" style="color:#065f46;" id="ctlV">—</div>
+          <div class="mc-sub">chronický load · roste pomalu</div>
+        </div>
+        <div class="mc" style="background:var(--red-bg);border-color:#fecaca;">
+          <div class="mc-ico" style="background:#fee2e2;"><svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+          <div class="mc-lbl" style="color:#ef4444;">ATL — Únava</div>
+          <div class="mc-val" style="color:#b91c1c;" id="atlV">—</div>
+          <div class="mc-sub">akutní load · klesá za 7–10 dní</div>
+        </div>
+      </div>
+      <div class="tsb-card" id="tsbCard">
+        <div class="tsb-top">
+          <div>
+            <div class="tsb-title">TSB — Forma / Čerstvost</div>
+            <div class="tsb-sub">CTL − ATL &nbsp;·&nbsp; záporné = unavený, kladné = svěží</div>
+          </div>
+          <div class="tsb-num" id="tsbV">—</div>
+        </div>
+        <div class="tsb-st" id="tsbSt">—</div>
+      </div>
+      <hr class="sep">
+      <button class="toggle-btn" onclick="tog('ctlInfo',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        Jak se to počítá
+      </button>
+      <div class="toggleable" id="ctlInfo">
+        <div class="formula-box">
+          <span class="fc">// Banisterův fitness-fatigue model · exponenciální klouzavý průměr</span><br>
+          <span class="fc">// Časové konstanty: ATL = 7 dní, CTL = 42 dní</span><br><br>
+          <span class="fk">ATL_dnes</span> = ATL_včera + k_atl × (Load − ATL_včera)<br>
+          <span class="fc">&nbsp;&nbsp;&nbsp;k_atl = 1 − e^(−1/7) ≈ 0.133</span><br><br>
+          <span class="fk">CTL_dnes</span> = CTL_včera + k_ctl × (Load − CTL_včera)<br>
+          <span class="fc">&nbsp;&nbsp;&nbsp;k_ctl = 1 − e^(−1/42) ≈ 0.024</span><br><br>
+          <span class="fk">TSB</span> = CTL − ATL<br>
+          <span class="fc">// záporné TSB = únava > fitness · kladné TSB = svěží, připravený</span>
+        </div>
+        <div class="info-box" style="border-color:#a7f3d0;">
+          <div class="ib-title" style="color:#10b981;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            Co to říká o tvém tréninku
+          </div>
+          <p><strong>CTL (Fitness)</strong> roste pomalu s konzistentním tréninkem — odráží dlouhodobou adaptaci. Klesá při výpadku nebo nemoci.</p>
+          <p><strong>ATL (Únava)</strong> reaguje rychle — po těžkém tréninku roste, po odpočinku klesá. Odezní zhruba za 7–10 dní klidu.</p>
+          <p><strong>TSB (Forma)</strong> = CTL − ATL. Tento princip používají TrainingPeaks, Garmin Connect i Wahoo. Sleduj vlastní trend v čase — absolutní čísla nejsou přenositelná mezi sportovci.</p>
+          <span class="ref">Banister et al. 1975 · Morton et al. 1990 · Busso 2003 Med Sci Sports Exerc</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+          Souhrn 7. 5. – 3. 6. 2026
+        </div>
+      </div>
+      <div class="dgrid">
+        <div class="di"><div class="di-l">Celkový load</div><div class="di-v" id="sLoad">—</div></div>
+        <div class="di"><div class="di-l">Tréninkové dny</div><div class="di-v" id="sSess">—</div></div>
+        <div class="di"><div class="di-l">Prům. denní load</div><div class="di-v" id="sAvg">—</div></div>
+        <div class="di"><div class="di-l">Dny odpočinku</div><div class="di-v" id="sRest">—</div></div>
+      </div>
+      <hr class="sep">
+      <div class="info-box" style="border-color:var(--border);">
+        <div class="ib-title" style="color:var(--muted);">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Jak tyto metriky používat v praxi
+        </div>
+        <p><strong>EWMA a CTL/ATL jsou matematicky příbuzné</strong> — oba vycházejí z exponenciálního klouzavého průměru. Měří podobnou věc z různých úhlů pohledu.</p>
+        <p><strong>Monotony/Strain doplňují to, co EWMA nevidí</strong> — stejný celkový objem může mít nízkou nebo vysokou monotony. To je zásadní rozdíl pro regeneraci a adaptaci.</p>
+        <p><strong>Nejsilnější použití:</strong> sleduj trendy v čase, ne izolované hodnoty. Vzorec chování v průběhu týdnů je to, co skutečně vypovídá o tvém tréninku.</p>
+      </div>
+    </div>
+
+    <div style="text-align:center;margin-top:4px;padding-bottom:8px;">
+      <button class="btn-ghost" onclick="resetAll()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        Zkusit jiný scénář
+      </button>
+    </div>
+
+  </div>
+
+</div>
+</main>
+
+<footer class="footer">
+  <div class="f-logo">MEDISCOPE</div>
+  <div class="f-sub">Evidenčně podložená fyzioterapie &amp; sportovní medicína</div>
+  <a href="https://www.instagram.com/mediscope.cz" target="_blank" rel="noopener" class="f-ig">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00B5CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.5" fill="#00B5CC" stroke="none"/></svg>
+    <span>@mediscope.cz</span>
+  </a>
+</footer>
+<div class="toast" id="toast">—</div>
+
+<script>
+// ── MATH ──
+const LA=2/8, LC=2/29;
+const AK=1-Math.exp(-1/7), CK=1-Math.exp(-1/42);
+let chart=null;
+
+// EWMA — initialize from mean of non-zero days in first week
+function ewma(loads, lam) {
+  const nz=loads.slice(0,7).filter(x=>x>0);
+  let v=nz.length?nz.reduce((a,b)=>a+b,0)/nz.length:0;
+  return loads.map(x=>{v=lam*x+(1-lam)*v;return v;});
+}
+function calcMono(loads) {
+  const l7=loads.slice(-7),avg=l7.reduce((a,b)=>a+b,0)/7;
+  const sd=Math.sqrt(l7.reduce((a,b)=>a+(b-avg)**2,0)/7);
+  return{mono:sd<0.01?0:avg/sd, weekLoad:l7.reduce((a,b)=>a+b,0)};
+}
+function ctlatl(loads) {
+  const nz=loads.slice(0,7).filter(x=>x>0);
+  const init=nz.length?nz.reduce((a,b)=>a+b,0)/nz.length:0;
+  let a=init,c=init;
+  for(const x of loads){a+=AK*(x-a);c+=CK*(x-c);}
+  return{a,c,t:c-a};
+}
+
+// ── SCENARIO DATA ──
+// 28 days: May 7 (Thu) → June 3 (Wed) 2026
+// Pattern: Th Fr Sa Su Mo Tu We (×4)
+// Validated ratios: good~1.12 | spike~1.52 | sick~0.41 | season~1.81 | over~1.02 | holiday~1.23
+
+const DATA = {
+  // 🟢 Dobře periodizovaná — ratio 1.12, mono 1.51, TSB +24
+  good: [
+    500, 480, 0,   0,   700, 680, 720,   // W1: May 7-13
+    520, 500, 0,   0,   730, 710, 750,   // W2: May 14-20
+    560, 540, 0,   0,   780, 760, 800,   // W3: May 21-27
+    540, 520, 0,   0,   760, 740, 780    // W4: May 28 – Jun 3 (trénink i v úterý)
+  ],
+  // ⚡ Spike před závodem — ratio 1.52, mono 2.32, TSB -410
+  spike: [
+    150, 120, 0,   0,   200, 180, 220,   // W1: nízká báze
+    140, 110, 0,   0,   190, 170, 210,   // W2: nízká báze
+    900, 850, 700, 0,   1100,1050,1000,  // W3: spike začíná
+    950, 900, 750, 0,   1100,1050,1100   // W4: plný plyn do Jun 3
+  ],
+  // 🤒 Nemoc + návrat — ratio 0.41, mono 0.63, TSB +346
+  sick: [
+    600, 580, 0,   0,   780, 760, 800,   // W1: zdravý, normální trénink
+    620, 600, 0,   0,   800, 780, 820,   // W2: zdravý, normální trénink
+    0,   0,   0,   0,   0,   0,   0,     // W3: nemoc — nic
+    0,   0,   0,   0,   200, 0,   250    // W4: první lehké pokusy po nemoci
+  ],
+  // 🌱 Začátek sezony — ratio 1.81, mono 1.56, TSB -351
+  season: [
+    0,   0,   0,   0,   60,  50,  80,    // W1: konec zimy, minimální aktivity
+    90,  70,  0,   0,   150, 130, 180,   // W2: pomalu začíná
+    350, 320, 0,   0,   700, 680, 750,   // W3: razantní nárůst
+    800, 780, 0,   0,   950, 920, 1000   // W4: plné tempo do Jun 3
+  ],
+  // 😮‍💨 Přetrénování — ratio 1.02, mono 46.16, TSB -17
+  over: [
+    700, 710, 690, 680, 720, 730, 700,   // W1: každý den bez výjimky
+    710, 720, 700, 690, 730, 740, 710,   // W2: žádný odpočinek
+    720, 730, 710, 700, 740, 750, 720,   // W3: stále stejně
+    730, 740, 720, 710, 750, 760, 730    // W4: i víkend, i Jun 3
+  ],
+  // 🏖️ Prázdniny + návrat — ratio 1.23, mono 0.63, TSB +225
+  holiday: [
+    560, 540, 0,   0,   720, 700, 750,   // W1: dobrá báze před prázdninami
+    0,   0,   0,   0,   0,   0,   0,     // W2: prázdniny — nic
+    0,   0,   0,   0,   0,   0,   0,     // W3: stále nic
+    0,   0,   0,   0,   650, 0,   700    // W4: vrátil se, hned plný výkon Jun 1+3
+  ]
+};
+
+const META = {
+  good:    {icon:'🟢',title:'Dobře periodizovaná sezona',   bc:'#10b981',bb:'#ecfdf5',
+    msg:'Progresivní přetížení se střídáním lehkých a těžkých dní. EWMA ratio ~1.1, nízká monotony, kladné TSB — přesně tak vypadá zdravý tréninkový cyklus.'},
+  spike:   {icon:'⚡',title:'Spike před závodem',            bc:'#ef4444',bb:'#fef2f2',
+    msg:'Nízká chronická báze + náhlý objem = EWMA ratio 1.52 (danger zone). Tělo není na takovou zátěž adaptované — i když to subjektivně tak nevypadá. Klasický vzorec před přetížením.'},
+  sick:    {icon:'🤒',title:'Nemoc + návrat',                bc:'#8b5cf6',bb:'#f5f3ff',
+    msg:'Dva týdny nemoci rozložily chronickou bázi. Akutní load je téměř nulový. Okamžitý návrat na předchozí intenzitu = okamžitý spike — i když se subjektivně cítíš dobře.'},
+  season:  {icon:'🌱',title:'Začátek sezony',                bc:'#f59e0b',bb:'#fffbeb',
+    msg:'Zimní pauza snížila CTL skoro na nulu. Tvrdý trénink od března vytváří ratio 1.81 — danger zone — i přes dobré subjektivní pocity. Chronická báze se musí postupně budovat.'},
+  over:    {icon:'😮‍💨',title:'Přetrénování v sezoně',       bc:'#f97316',bb:'#fff7ed',
+    msg:'EWMA ratio vypadá ok (1.02), ale monotony je extrémní — každý den stejná zátěž, žádný odpočinek. Tělo nemá čas na superkompenzaci. Výkon stagnuje nebo klesá.'},
+  holiday: {icon:'🏖️',title:'Prázdniny + návrat',           bc:'#3b82f6',bb:'#eff6ff',
+    msg:'Tři týdny klidu = ztráta fitness. CTL se propadlo. Trénink na původní úrovni hned po návratu je teď spike — přesně stejný problém jako u začátku sezony.'}
+};
+
+// ── FIXED DATE LABELS (May 7 – Jun 3, 2026) ──
+const LABELS = [
+  '7.5.','8.5.','9.5.','10.5.','11.5.','12.5.','13.5.',
+  '14.5.','15.5.','16.5.','17.5.','18.5.','19.5.','20.5.',
+  '21.5.','22.5.','23.5.','24.5.','25.5.','26.5.','27.5.',
+  '28.5.','29.5.','30.5.','31.5.','1.6.','2.6.','3.6.'
+];
+
+// ── PICK ──
+function pick(btn) {
+  document.querySelectorAll('.sc-btn').forEach(b=>b.classList.remove('picked'));
+  btn.classList.add('picked');
+  const k=btn.dataset.key;
+  renderResults(DATA[k],META[k]);
+  setTimeout(()=>document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'}),80);
+  showToast(META[k].icon+' '+META[k].title);
+}
+
+function tog(id,btn){
+  document.getElementById(id).classList.toggle('open');
+  btn.classList.toggle('open');
+}
+
+// ── RENDER ──
+function renderResults(loads,meta){
+  document.getElementById('results').style.display='block';
+
+  const b=document.getElementById('banner');
+  b.style.borderColor=meta.bc; b.style.background=meta.bb;
+  document.getElementById('bannerIcon').textContent=meta.icon;
+  document.getElementById('bannerTitle').textContent=meta.title;
+  document.getElementById('bannerMsg').textContent=meta.msg;
+
+  const eA=ewma(loads,LA), eC=ewma(loads,LC);
+  const ac=eA[27], ch=eC[27];
+  const ratio=ch>0.1?ac/ch:0;
+
+  document.getElementById('ewmaA').textContent=Math.round(ac);
+  document.getElementById('ewmaC').textContent=Math.round(ch);
+  document.getElementById('ewmaR').textContent=ratio.toFixed(2);
+  document.getElementById('needle').style.left=Math.min(Math.max(((ratio-.5)/1)*100,1),99)+'%';
+
+  const er=document.getElementById('ewmaResult');
+  if(ratio<0.8){er.style.borderColor='#ef4444';er.style.background='#fef2f2';
+    er.innerHTML='<strong>Pod sweet spot</strong> — akutní zátěž je nižší než chronická zvyklost. Záměrná regenerace (ok) nebo výpadek tréninku — pozor na ztrátu formy.';}
+  else if(ratio<=1.3){er.style.borderColor='#10b981';er.style.background='#ecfdf5';
+    er.innerHTML='<strong>Sweet spot ✓</strong> — akutní zátěž odpovídá chronické zvyklosti. Ideální pásmo pro tréninkovou adaptaci a pokrok.';}
+  else if(ratio<=1.5){er.style.borderColor='#f59e0b';er.style.background='#fffbeb';
+    er.innerHTML='<strong>Zvýšené riziko</strong> — trénuješ výrazně více než jsi zvyklý. Přidej lehčí dny, sleduj únavu a spánek.';}
+  else{er.style.borderColor='#ef4444';er.style.background='#fef2f2';
+    er.innerHTML='<strong>Danger zone ⚠</strong> — akutní zátěž výrazně překračuje chronickou bázi. Tělo není na tento objem adaptované.';}
+
+  const {mono,weekLoad}=calcMono(loads);
+  const strain=weekLoad*mono;
+  document.getElementById('monoV').textContent=mono.toFixed(2);
+  document.getElementById('strainV').textContent=Math.round(strain);
+
+  const mb=document.getElementById('monoB');
+  if(mono<1.5){mb.textContent='Dobrá variabilita';mb.style.cssText='background:#d1fae5;color:#065f46;';}
+  else if(mono<2){mb.textContent='Mírná monotonie';mb.style.cssText='background:#fef9c3;color:#854d0e;';}
+  else{mb.textContent='Vysoká! Střídej zátěž';mb.style.cssText='background:#fee2e2;color:#b91c1c;';}
+
+  const sb=document.getElementById('strainB');
+  if(strain<weekLoad*1.5){sb.textContent='Přiměřený';sb.style.cssText='background:#ffedd5;color:#c2410c;';}
+  else{sb.textContent='Vysoký — pozor';sb.style.cssText='background:#fee2e2;color:#b91c1c;';}
+
+  const mr=document.getElementById('monoResult');
+  if(mono<1.5){mr.style.borderColor='#10b981';mr.style.background='#ecfdf5';
+    mr.innerHTML='<strong>Dobrá variabilita ✓</strong> — střídáš intenzity, tělo má čas na adaptaci a superkompenzaci.';}
+  else if(mono<2){mr.style.borderColor='#f59e0b';mr.style.background='#fffbeb';
+    mr.innerHTML='<strong>Mírná monotonie</strong> — tréninky jsou si příliš podobné. Přidej aspoň 1–2 výrazně lehčí dny do týdne.';}
+  else{mr.style.borderColor='#ef4444';mr.style.background='#fef2f2';
+    mr.innerHTML='<strong>Vysoká monotonie ⚠</strong> — každý den trénuješ podobně bez odpočinku. Tělo se nestihne adaptovat.';}
+
+  const {a,c,t}=ctlatl(loads);
+  document.getElementById('atlV').textContent=Math.round(a);
+  document.getElementById('ctlV').textContent=Math.round(c);
+  document.getElementById('tsbV').textContent=(t>=0?'+':'')+Math.round(t);
+
+  const tc=document.getElementById('tsbCard'),ts=document.getElementById('tsbSt'),tv=document.getElementById('tsbV');
+  const st=(bg,bc2,vc,txt,tbg,tc2)=>{
+    tc.style.cssText=`background:${bg};border-color:${bc2};border-radius:18px;padding:16px;border:1.5px solid;margin-bottom:12px;`;
+    tv.style.color=vc; ts.textContent=txt;
+    ts.style.cssText=`font-family:var(--fh);font-size:12px;font-weight:600;padding:5px 12px;border-radius:99px;display:inline-block;background:${tbg};color:${tc2};`;
+  };
+  if(t>10)        st('#ecfdf5','#a7f3d0','#065f46','Svěží — dobrý čas závodit nebo testovat výkon','#d1fae5','#065f46');
+  else if(t>=-10) st('#fffbeb','#fde68a','#92400e','Neutrální — normální tréninkové období','#fef9c3','#92400e');
+  else            st('#fef2f2','#fecaca','#b91c1c','Unavený — dej si lehčí dny nebo volno','#fee2e2','#b91c1c');
+
+  const total=loads.reduce((a,b)=>a+b,0), sess=loads.filter(l=>l>0).length;
+  document.getElementById('sLoad').textContent=Math.round(total).toLocaleString('cs-CZ');
+  document.getElementById('sSess').textContent=sess+' dní';
+  document.getElementById('sAvg').textContent=Math.round(total/28);
+  document.getElementById('sRest').textContent=loads.filter(l=>l===0).length+' dní';
+
+  const ctx=document.getElementById('loadChart').getContext('2d');
+  if(chart)chart.destroy();
+  chart=new Chart(ctx,{
+    type:'bar',
+    data:{labels:LABELS,datasets:[
+      {label:'Denní load',data:loads,
+        backgroundColor:loads.map(l=>l>0?'rgba(0,181,204,.22)':'rgba(0,0,0,.03)'),
+        borderColor:loads.map(l=>l>0?'rgba(0,181,204,.6)':'rgba(0,0,0,.06)'),
+        borderWidth:1,borderRadius:4,order:2},
+      {label:'Akutní EWMA (7d)',data:eA,type:'line',borderColor:'#3b82f6',
+        backgroundColor:'transparent',borderWidth:2.5,pointRadius:0,tension:.4,order:1},
+      {label:'Chronický EWMA (28d)',data:eC,type:'line',borderColor:'#8b5cf6',
+        backgroundColor:'transparent',borderWidth:2,borderDash:[5,4],pointRadius:0,tension:.4,order:0}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{position:'bottom',labels:{font:{family:"'Fira Code'",size:10},color:'#64748b',boxWidth:12,padding:10}},
+        tooltip:{titleFont:{family:"'Fira Code'"},bodyFont:{family:"'Fira Code'",size:11},
+          callbacks:{label:c=>` ${c.dataset.label}: ${Math.round(c.parsed.y)}`}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{font:{family:"'Fira Code'",size:9},color:'#94a3b8',maxRotation:0,maxTicksLimit:10}},
+        y:{grid:{color:'rgba(0,0,0,.04)'},ticks:{font:{family:"'Fira Code'",size:10},color:'#94a3b8'},beginAtZero:true}
+      }
+    }
+  });
+}
+
+function resetAll(){
+  document.getElementById('results').style.display='none';
+  document.querySelectorAll('.sc-btn').forEach(b=>b.classList.remove('picked'));
+  document.querySelectorAll('.toggleable').forEach(el=>el.classList.remove('open'));
+  document.querySelectorAll('.toggle-btn').forEach(b=>b.classList.remove('open'));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+</script>
+</body>
+</html>
